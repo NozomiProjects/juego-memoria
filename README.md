@@ -2,8 +2,7 @@
 
 Un juego clásico de memoria construido con HTML, CSS y JavaScript puro, diseñado para jugarse tanto en computadora como en dispositivos móviles desde el navegador.
 
-🔗 **Jugar online:** [https://nozomiprojects.github.io/juego-memoria/](https://nozomiprojects.github.io/juego-memoria/) *(verificá que coincida con el nombre exacto de tu repositorio)*
-
+🔗 **Jugar online:** [https://nozomiprojects.github.io/juego-memoria/](https://nozomiprojects.github.io/juego-memoria/) 
 ---
 
 ## 📜 Reglas del juego
