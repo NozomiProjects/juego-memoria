@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Juego de Memoria</title>
+    <style>
+        :root {
+            --bg: #121420;
+            --panel: #1b1f33;
+            --accent: #ffcc00;
+            --good: #2ecc71;
+            --bad: #ff4757;
+            --text: #f1f2f6;
+            /* Ancho de cada carta (se adapta a móvil y PC) y alto proporcional más largo (3:4) */
+            --card-w: min(20vw, 150px);
+            --card-h: calc(var(--card-w) * 1.38);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            gap: 18px;
+        }
+
+        /* BARRA SUPERIOR DE PUNTAJE */
+        header {
+            width: 100%;
+            max-width: 680px;
+            background: var(--panel);
+            border: 2px solid #2f3554;
+            border-radius: 12px;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+        }
+
+        .score-box {
+            font-size: 1.25rem;
+            font-weight: 800;
+        }
+
+        #score {
+            color: var(--accent);
+            font-size: 1.45rem;
+            transition: color 0.2s;
+        }
+
+        #score.negativo {
+            color: var(--bad);
+        }
+
+        button#btn-reiniciar {
+            background: var(--accent);
+            color: #121420;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-weight: 800;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: transform 0.1s;
+        }
+
+        button#btn-reiniciar:active {
+            transform: scale(0.95);
+        }
+
+        /* TABLERO 4x4 CON CARTAS MÁS LARGAS Y MÁS ESPACIO */
+        .tablero {
+            display: grid;
+            grid-template-columns: repeat(4, var(--card-w));
+            grid-template-rows: repeat(4, var(--card-h));
+            gap: 16px;
+            perspective: 1000px;
+        }
+
+        .carta {
+            width: var(--card-w);
+            height: var(--card-h);
+            position: relative;
+            cursor: pointer;
+            transform-style: preserve-3d;
+            transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.4s ease;
+        }
+
+        .carta.volteada {
+            transform: rotateY(180deg);
+            cursor: default;
+        }
+
+        /* Cuando se acierta el par: desaparece de la cuadrícula */
+        .carta.encontrada {
+            opacity: 0;
+            transform: rotateY(180deg) scale(0.6);
+            pointer-events: none;
+        }
+
+        .cara {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 2px solid #3a4166;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+            background: #171a2b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Ajusta toda la imagen dentro del marco sin recortar nada */
+        .cara img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+        .cara-frente {
+            transform: rotateY(180deg);
+            border-color: var(--accent);
+        }
+
+        /* APARTADO / MAZO DE PARES ENCONTRADOS */
+        .mazo-contenedor {
+            width: 100%;
+            max-width: 680px;
+            background: var(--panel);
+            border: 2px dashed #3a4166;
+            border-radius: 12px;
+            padding: 12px 16px;
+            min-height: 104px;
+        }
+
+        .mazo-titulo {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #a4b0be;
+            margin-bottom: 10px;
+        }
+
+        .mazo-lista {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            min-height: 64px;
+            align-items: center;
+        }
+
+        .par-mazo {
+            position: relative;
+            width: 52px;
+            height: 68px;
+            animation: popIn 0.35s ease;
+        }
+
+        .par-mazo img {
+            width: 46px;
+            height: 64px;
+            object-fit: contain;
+            background: #171a2b;
+            border-radius: 6px;
+            border: 2px solid var(--good);
+            position: absolute;
+        }
+
+        .par-mazo img:first-child {
+            top: 0;
+            left: 0;
+            transform: rotate(-6deg);
+        }
+
+        .par-mazo img:last-child {
+            top: 4px;
+            left: 7px;
+            transform: rotate(6deg);
+        }
+
+        @keyframes popIn {
+            0% {
+                transform: scale(0);
+            }
+
+            80% {
+                transform: scale(1.15);
+            }
+
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        /* MENSAJE DE VICTORIA */
+        #mensaje-final {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(10, 12, 20, 0.88);
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            text-align: center;
+            padding: 20px;
+            z-index: 50;
+        }
+
+        #mensaje-final.visible {
+            display: flex;
+        }
+
+        #mensaje-final h2 {
+            font-size: 2rem;
+            color: var(--accent);
+        }
+
+        #mensaje-final p {
+            font-size: 1.2rem;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="score-box">PUNTOS: <span id="score">0</span></div>
+        <button id="btn-reiniciar">↻ Reiniciar</button>
+    </header>
+
+    <main class="tablero" id="tablero"></main>
+
+    <section class="mazo-contenedor">
+        <div class="mazo-titulo">Pares encontrados (<span id="contador-pares">0</span>/8)</div>
+        <div class="mazo-lista" id="mazo-lista"></div>
+    </section>
+
+    <div id="mensaje-final">
+        <h2>¡TABLERO COMPLETADO!</h2>
+        <p id="texto-final"></p>
+        <button id="btn-jugar-nuevo"
+            style="padding:12px 24px; font-size:1.1rem; font-weight:bold; border-radius:8px; border:none; background:#2ecc71; color:#121420; cursor:pointer;">Jugar
+            otra vez</button>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 👇 ZONA DE CONFIGURACIÓN: AQUÍ PONES TUS PROPIAS IMÁGENES 👇
+        // =========================================================================
+
+        const IMAGEN_DORSO = 'img/dorso.png';
+
+        const IMAGENES_CARTAS = [
+            'img/carta1.png',
+            'img/carta2.png',
+            'img/carta3.png',
+            'img/carta4.png',
+            'img/carta5.png',
+            'img/carta6.png',
+            'img/carta7.png',
+            'img/carta8.png'
+        ];
+
+        // =========================================================================
+        // 👆 FIN DE LA ZONA DE CONFIGURACIÓN 👆
+        // =========================================================================
+
+        const tableroEl = document.getElementById('tablero');
+        const scoreEl = document.getElementById('score');
+        const mazoListaEl = document.getElementById('mazo-lista');
+        const contadorParesEl = document.getElementById('contador-pares');
+        const mensajeFinalEl = document.getElementById('mensaje-final');
+        const textoFinalEl = document.getElementById('texto-final');
+
+        let cartasVolteadas = [];
+        let bloqueoTablero = false;
+        let puntaje = 0;
+        let paresEncontrados = 0;
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function tocarSonido(tipo) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            const ahora = audioCtx.currentTime;
+
+            if (tipo === 'voltear') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(320, ahora);
+                osc.frequency.exponentialRampToValueAtTime(520, ahora + 0.08);
+                gain.gain.setValueAtTime(0.1, ahora);
+                gain.gain.exponentialRampToValueAtTime(0.01, ahora + 0.08);
+                osc.start(ahora); osc.stop(ahora + 0.08);
+            } else if (tipo === 'acierto') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, ahora);
+                osc.frequency.setValueAtTime(659.25, ahora + 0.09);
+                osc.frequency.setValueAtTime(783.99, ahora + 0.18);
+                gain.gain.setValueAtTime(0.15, ahora);
+                gain.gain.exponentialRampToValueAtTime(0.01, ahora + 0.3);
+                osc.start(ahora); osc.stop(ahora + 0.3);
+            } else if (tipo === 'fallo') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, ahora);
+                osc.frequency.linearRampToValueAtTime(130, ahora + 0.22);
+                gain.gain.setValueAtTime(0.12, ahora);
+                gain.gain.exponentialRampToValueAtTime(0.01, ahora + 0.22);
+                osc.start(ahora); osc.stop(ahora + 0.22);
+            }
+        }
+
+        function actualizarPuntaje(delta) {
+            puntaje += delta;
+            scoreEl.textContent = puntaje;
+            if (puntaje < 0) {
+                scoreEl.classList.add('negativo');
+            } else {
+                scoreEl.classList.remove('negativo');
+            }
+        }
+
+        function mezclar(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function iniciarJuego() {
+            tableroEl.innerHTML = '';
+            mazoListaEl.innerHTML = '';
+            mensajeFinalEl.classList.remove('visible');
+            cartasVolteadas = [];
+            bloqueoTablero = false;
+            puntaje = 0;
+            paresEncontrados = 0;
+            actualizarPuntaje(0);
+            contadorParesEl.textContent = '0';
+
+            const mazo = mezclar([...IMAGENES_CARTAS, ...IMAGENES_CARTAS]);
+
+            mazo.forEach((rutaImagen) => {
+                const carta = document.createElement('div');
+                carta.classList.add('carta');
+                carta.dataset.imagen = rutaImagen;
+
+                carta.innerHTML = `
+          <div class="cara cara-dorso">
+            <img src="${IMAGEN_DORSO}" alt="Dorso">
+          </div>
+          <div class="cara cara-frente">
+            <img src="${rutaImagen}" alt="Carta">
+          </div>
+        `;
+
+                carta.addEventListener('click', () => manejarClickCarta(carta));
+                tableroEl.appendChild(carta);
+            });
+        }
+
+        function manejarClickCarta(carta) {
+            if (bloqueoTablero) return;
+            if (carta.classList.contains('volteada') || carta.classList.contains('encontrada')) return;
+
+            tocarSonido('voltear');
+            carta.classList.add('volteada');
+            cartasVolteadas.push(carta);
+
+            if (cartasVolteadas.length === 2) {
+                verificarPar();
+            }
+        }
+
+        function verificarPar() {
+            bloqueoTablero = true;
+            const [carta1, carta2] = cartasVolteadas;
+            const sonIguales = carta1.dataset.imagen === carta2.dataset.imagen;
+
+            if (sonIguales) {
+                setTimeout(() => {
+                    tocarSonido('acierto');
+                    actualizarPuntaje(10);
+                    carta1.classList.add('encontrada');
+                    carta2.classList.add('encontrada');
+                    agregarAlMazo(carta1.dataset.imagen);
+
+                    paresEncontrados++;
+                    contadorParesEl.textContent = paresEncontrados;
+
+                    cartasVolteadas = [];
+                    bloqueoTablero = false;
+
+                    if (paresEncontrados === IMAGENES_CARTAS.length) {
+                        setTimeout(() => {
+                            textoFinalEl.textContent = `Puntaje final: ${puntaje} puntos`;
+                            mensajeFinalEl.classList.add('visible');
+                        }, 400);
+                    }
+                }, 450);
+            } else {
+                setTimeout(() => {
+                    tocarSonido('fallo');
+                    actualizarPuntaje(-1);
+                    carta1.classList.remove('volteada');
+                    carta2.classList.remove('volteada');
+                    cartasVolteadas = [];
+                    bloqueoTablero = false;
+                }, 850);
+            }
+        }
+
+        function agregarAlMazo(rutaImagen) {
+            const parDiv = document.createElement('div');
+            parDiv.classList.add('par-mazo');
+            parDiv.innerHTML = `
+        <img src="${rutaImagen}" alt="Par 1">
+        <img src="${rutaImagen}" alt="Par 2">
+      `;
+            mazoListaEl.appendChild(parDiv);
+        }
+
+        document.getElementById('btn-reiniciar').addEventListener('click', iniciarJuego);
+        document.getElementById('btn-jugar-nuevo').addEventListener('click', iniciarJuego);
+
+        iniciarJuego();
+    </script>
+</body>
+
+</html>
